@@ -1,7 +1,5 @@
 :root {
   font-family: system-ui, sans-serif;
-  color: #222;
-  background: #fff;
 }
 
 body {
@@ -17,6 +15,83 @@ main {
 }
 
 h1 {
+  margin: 0 0 24px;
+  font-size: 1.625rem;
+  letter-spacing: -0.035em;
+}
+
+.auth-card {
+  box-sizing: border-box;
+  width: min(100%, 360px);
+  padding: clamp(20px, 6vw, 32px);
+  border: 1px solid;
+  border-radius: 12px;
+}
+
+form {
+  display: grid;
+  gap: 16px;
+}
+
+label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+input,
+button {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid;
+  border-radius: 6px;
+  font: inherit;
+}
+
+input {
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+button {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+:focus-visible {
+  outline: 2px solid;
+  outline-offset: 2px;
+}
+
+p {
   margin: 0;
-  font-size: 2rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.account {
+  margin-bottom: 16px;
+}
+
+.auth-link {
+  margin-top: 16px;
+  font-size: 0.875rem;
+}
+
+.auth-link a {
+  text-underline-offset: 0.16em;
+}
+
+.error {
+  margin-top: 16px;
+  font-size: 0.875rem;
 }

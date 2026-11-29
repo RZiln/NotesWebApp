@@ -6,7 +6,6 @@ create table if not exists public.notes (
   content text
 );
 
--- Add ownership separately from its default so existing notes stay unassigned.
 alter table public.notes
   add column user_id uuid references auth.users(id) on delete set null,
   add column created_at timestamptz,
@@ -17,7 +16,6 @@ alter table public.notes
   alter column created_at set default now(),
   alter column updated_at set default now();
 
--- Preserve an existing ID generator. If IDs were assigned manually, start above them.
 do $$
 declare
   id_is_identity boolean;
@@ -57,7 +55,6 @@ create policy "Users can manage their own notes" on public.notes
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
--- Other permissive policies on an existing table cannot bypass ownership.
 create policy "Notes require an owner match" on public.notes
   as restrictive for all to authenticated
   using ((select auth.uid()) = user_id)
