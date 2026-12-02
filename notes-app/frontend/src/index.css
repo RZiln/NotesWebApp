@@ -1,7 +1,7 @@
 :root {
-  font-family: system-ui, sans-serif;
-  color: #222;
-  background: #fff;
+  font-family: Arial, sans-serif;
+  color: #35443b;
+  background: #f4f1e8;
 }
 
 body {
@@ -10,13 +10,16 @@ body {
 
 main {
   min-height: 100svh;
-  display: grid;
-  place-items: center;
-  padding: 24px;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 32px;
   box-sizing: border-box;
 }
 
 h1 {
   margin: 0;
+  font-family: Georgia, serif;
   font-size: 2rem;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #879b80;
 }
