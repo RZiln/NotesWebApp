@@ -1,5 +1,7 @@
 :root {
-  font-family: system-ui, sans-serif;
+  font-family: Arial, sans-serif;
+  color: #35443b;
+  background: #f4f1e8;
 }
 
 body {
@@ -8,16 +10,18 @@ body {
 
 .auth-layout {
   min-height: 100svh;
-  display: grid;
-  place-items: center;
-  padding: 24px;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 32px;
   box-sizing: border-box;
 }
 
 h1 {
-  margin: 0 0 24px;
-  font-size: 1.625rem;
-  letter-spacing: -0.035em;
+  margin: 0 0 20px;
+  font-family: Georgia, serif;
+  font-size: 2rem;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #879b80;
 }
 
 .auth-card {
@@ -96,13 +100,11 @@ label {
 }
 
 input,
+textarea,
 button {
   box-sizing: border-box;
   min-width: 0;
   min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid;
-  border-radius: 6px;
   font: inherit;
 }
 
@@ -111,14 +113,34 @@ button {
   width: 100%;
 }
 
-input {
-  font-size: 1rem;
+input,
+textarea {
+  background-color: #fffdf7;
+  color: #35443b;
+  border: 1px solid #879b80;
+  border-radius: 4px;
+  padding: 10px;
+  font-size: 16px;
   font-weight: 400;
 }
 
+textarea {
+  resize: vertical;
+  min-height: 150px;
+}
+
 button {
+  background-color: #35443b;
+  color: white;
+  padding: 10px 18px;
+  border: none;
+  border-radius: 4px;
   font-weight: 600;
   cursor: pointer;
+}
+
+button:hover {
+  background-color: #4c6151;
 }
 
 button:disabled {
@@ -149,4 +171,15 @@ p {
 .error {
   margin-top: 16px;
   font-size: 0.875rem;
+}
+
+.note-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 500px;
+}
+
+.note-form button {
+  align-self: flex-start;
 }
