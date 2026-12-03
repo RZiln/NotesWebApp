@@ -178,12 +178,21 @@ p {
   font-size: 0.875rem;
 }
 
-.note-form {
+.note-dialog {
   box-sizing: border-box;
-  max-width: 550px;
+  width: min(550px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  margin: auto;
   padding: 16px;
+  color: inherit;
+  background-color: #f4f1e8;
   border: 1px solid #879b80;
   border-radius: 8px;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 20%);
+}
+
+.note-dialog::backdrop {
+  background-color: rgb(26 39 30 / 45%);
 }
 
 .note-form .error {

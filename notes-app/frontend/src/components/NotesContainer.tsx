@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 
 type Note = {
@@ -9,13 +9,12 @@ type Note = {
 
 export default function NotesContainer({ accessToken }: { accessToken: string }) {
   const [notes, setNotes] = useState<Note[]>([])
-  const [composerOpen, setComposerOpen] = useState(false)
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
+  const composer = useRef<HTMLDialogElement>(null)
 
   function closeComposer() {
-    setComposerOpen(false)
-    setError('')
+    composer.current?.close()
   }
 
   async function createNote(event: FormEvent<HTMLFormElement>) {
@@ -63,11 +62,25 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
   return (
     <main className="notes-container" aria-labelledby="notes-heading">
       <h1 id="notes-heading">Notes</h1>
-      {composerOpen ? (
-        <form className="note-form" onSubmit={createNote} aria-label="New note">
+      <button type="button" aria-haspopup="dialog" onClick={() => composer.current?.showModal()}>
+        Create Note
+      </button>
+      <dialog
+        ref={composer}
+        className="note-dialog"
+        aria-label="New note"
+        onCancel={event => {
+          if (creating) event.preventDefault()
+        }}
+        onClose={event => {
+          event.currentTarget.querySelector('form')?.reset()
+          setError('')
+        }}
+      >
+        <form className="note-form" onSubmit={createNote}>
           <label>
             Title
-            <input name="title" required autoFocus disabled={creating} />
+            <input name="title" required disabled={creating} />
           </label>
           <label>
             Content
@@ -83,11 +96,7 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
             </button>
           </div>
         </form>
-      ) : (
-        <button type="button" onClick={() => setComposerOpen(true)}>
-          Create Note
-        </button>
-      )}
+      </dialog>
       {notes.length > 0 && (
         <ul className="notes-list" aria-label="Created notes">
           {notes.map(note => (
