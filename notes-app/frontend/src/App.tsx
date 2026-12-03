@@ -2,6 +2,8 @@ import { createClient } from '@supabase/supabase-js'
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import Home from './Home'
+
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -78,22 +80,25 @@ function App() {
       setBusy(false)
     }
   }
-
+  if (onHomePage && session) {
+    return (
+      <Home
+        key={session.user.id}
+        email={session.user.email}
+        accessToken={session.access_token}
+        onLogOut={logOut}
+        busy={busy}
+      />
+    )
+  }
   return (
-    <main>
+    <main className="auth-layout">
       <section className="auth-card" aria-labelledby="auth-heading">
         <h1 id="auth-heading">{onHomePage ? 'Notes' : action}</h1>
         {!supabase ? (
           <p role="alert">Check the Supabase configuration.</p>
         ) : session === undefined || redirectTo ? (
           <p role="status">Loading…</p>
-        ) : session ? (
-          <>
-            <p className="account">{session.user.email}</p>
-            <button type="button" onClick={logOut} disabled={busy}>
-              {busy ? 'Logging out…' : 'Log out'}
-            </button>
-          </>
         ) : confirmEmail ? (
           <p role="status">Check your email for a link to confirm your account.</p>
         ) : (
