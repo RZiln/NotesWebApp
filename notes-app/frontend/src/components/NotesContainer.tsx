@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { FormEvent } from 'react'
 
 type Note = {
   id: string
@@ -6,18 +7,29 @@ type Note = {
   content: string
 }
 
-const demoNote = {
-  title: 'Demo note',
-  content: 'This note was created from a template.',
-}
-
 export default function NotesContainer({ accessToken }: { accessToken: string }) {
   const [notes, setNotes] = useState<Note[]>([])
+  const [composerOpen, setComposerOpen] = useState(false)
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
 
-  async function createNote() {
+  function closeComposer() {
+    setComposerOpen(false)
+    setError('')
+  }
+
+  async function createNote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
     if (creating) return
+
+    const form = new FormData(event.currentTarget)
+    const title = String(form.get('title')).trim()
+    const content = String(form.get('content'))
+    if (!title) {
+      setError('Enter a title for your note.')
+      return
+    }
+
     setCreating(true)
     setError('')
 
@@ -28,7 +40,7 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
           Authorization: `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(demoNote),
+        body: JSON.stringify({ title, content }),
       })
 
       if (!response.ok) {
@@ -40,6 +52,7 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
 
       const note: Note = await response.json()
       setNotes(current => [note, ...current])
+      closeComposer()
     } catch {
       setError('Could not create the note. Try again.')
     } finally {
@@ -50,10 +63,31 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
   return (
     <main className="notes-container" aria-labelledby="notes-heading">
       <h1 id="notes-heading">Notes</h1>
-      <button type="button" onClick={createNote} disabled={creating}>
-        {creating ? 'Creating note…' : 'Create Note'}
-      </button>
-      {error && <p className="error" role="alert">{error}</p>}
+      {composerOpen ? (
+        <form className="note-form" onSubmit={createNote} aria-label="New note">
+          <label>
+            Title
+            <input name="title" required autoFocus disabled={creating} />
+          </label>
+          <label>
+            Content
+            <textarea name="content" disabled={creating} />
+          </label>
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="note-form-actions">
+            <button type="submit" disabled={creating}>
+              {creating ? 'Saving…' : 'Save note'}
+            </button>
+            <button type="button" onClick={closeComposer} disabled={creating}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button type="button" onClick={() => setComposerOpen(true)}>
+          Create Note
+        </button>
+      )}
       {notes.length > 0 && (
         <ul className="notes-list" aria-label="Created notes">
           {notes.map(note => (
