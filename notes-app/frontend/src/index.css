@@ -63,3 +63,42 @@ textarea {
 .note-form button {
   align-self: flex-start;
 }
+
+.note-card {
+  background-color: #fffdf7;
+  border: 1px solid #879b80;
+  border-top: 4px solid #879b80;
+  padding: 16px;
+  border-radius: 4px;
+}
+
+.note-card span {
+  background-color: #dce4d5;
+  padding: 4px 8px;
+  border-radius: 3px;
+  font-size: 13px;
+}
+
+.note-card h2 {
+  margin-top: 0;
+  margin-bottom: 12px;
+  font-family: Georgia, serif;
+}
+
+.notes-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+/* teoriskai turetu tikt tabletam arba didesniem telefam */
+@media (max-width: 800px) {
+  .notes-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+/* mobile screenam*/
+@media (max-width: 500px) {
+  .notes-grid {
+    grid-template-columns: 1fr;
+  }
+}
