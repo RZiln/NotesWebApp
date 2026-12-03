@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 
 type Note = {
@@ -7,11 +7,72 @@ type Note = {
   content: string
 }
 
+async function requestNotes<T>(url: string, accessToken: string, options: RequestInit, errorMessage: string) {
+  const headers = new Headers(options.headers)
+  headers.set('Authorization', `Bearer ${accessToken}`)
+
+  const response = await fetch(url, { ...options, headers }).catch(() => {
+    throw new Error(errorMessage)
+  })
+  const body = await response.json().catch(() => null)
+
+  if (!response.ok) {
+    const message = body?.error ?? body?.message
+    throw new Error(typeof message === 'string' ? message : `${errorMessage} (HTTP ${response.status})`)
+  }
+  if (body === null) throw new Error(errorMessage)
+  return body as T
+}
+
 export default function NotesContainer({ accessToken }: { accessToken: string }) {
   const [notes, setNotes] = useState<Note[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
   const composer = useRef<HTMLDialogElement>(null)
+  const notesSavedWhileLoading = useRef<Note[] | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const savedNotes: Note[] = []
+    notesSavedWhileLoading.current = savedNotes
+
+    async function loadNotes() {
+      const pageSize = 100
+      const loadedNotes = new Map<string, Note>()
+
+      try {
+        for (let offset = 0; ; offset += pageSize) {
+          const page = await requestNotes<Note[]>(
+            `/api/notes?limit=${pageSize}&offset=${offset}`,
+            accessToken,
+            { signal: controller.signal },
+            'Could not load saved notes.',
+          )
+          for (const note of page) loadedNotes.set(note.id, note)
+          if (page.length < pageSize) break
+        }
+
+        if (!controller.signal.aborted) {
+          setNotes([...savedNotes.filter(note => !loadedNotes.has(note.id)), ...loadedNotes.values()])
+          setLoadError('')
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setLoadError(error instanceof Error ? error.message : 'Could not load saved notes.')
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          notesSavedWhileLoading.current = null
+          setLoading(false)
+        }
+      }
+    }
+
+    void loadNotes()
+    return () => controller.abort()
+  }, [accessToken])
 
   function closeComposer() {
     composer.current?.close()
@@ -33,27 +94,17 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
     setError('')
 
     try {
-      const response = await fetch('/api/notes', {
+      const note = await requestNotes<Note>('/api/notes', accessToken, {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title, content }),
-      })
+      }, 'Could not create the note. Try again.')
 
-      if (!response.ok) {
-        const body = await response.json().catch(() => null)
-        const message = body?.error ?? body?.message
-        setError(typeof message === 'string' ? message : `Could not create the note (HTTP ${response.status}).`)
-        return
-      }
-
-      const note: Note = await response.json()
-      setNotes(current => [note, ...current])
+      notesSavedWhileLoading.current?.unshift(note)
+      setNotes(current => [note, ...current.filter(existing => existing.id !== note.id)])
       closeComposer()
-    } catch {
-      setError('Could not create the note. Try again.')
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not create the note. Try again.')
     } finally {
       setCreating(false)
     }
@@ -97,8 +148,10 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
           </div>
         </form>
       </dialog>
+      {loading && <p role="status">Loading notes…</p>}
+      {loadError && <p className="error" role="alert">{loadError}</p>}
       {notes.length > 0 && (
-        <ul className="notes-list" aria-label="Created notes">
+        <ul className="notes-list" aria-label="Saved notes">
           {notes.map(note => (
             <li key={note.id}>
               <h2>{note.title}</h2>
