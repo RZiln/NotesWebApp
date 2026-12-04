@@ -61,6 +61,38 @@ h1 {
   padding: 16px;
 }
 
+.notes-sidebar {
+  display: grid;
+  align-self: start;
+  gap: 12px;
+}
+
+.category-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.category-list button {
+  width: 100%;
+  color: inherit;
+  background-color: #fffdf7;
+  border: 1px solid #879b80;
+  text-align: start;
+}
+
+.category-list button:hover {
+  background-color: #e8ecdf;
+}
+
+.category-list button[aria-pressed='true'] {
+  color: white;
+  background-color: #35443b;
+}
+
 .notes-container {
   min-height: 16rem;
   padding: 16px;
@@ -136,6 +168,7 @@ label {
 }
 
 input,
+select,
 textarea,
 button {
   box-sizing: border-box;
@@ -150,6 +183,7 @@ button {
 }
 
 input,
+select,
 textarea {
   background-color: #fffdf7;
   color: #35443b;
@@ -209,7 +243,7 @@ p {
   font-size: 0.875rem;
 }
 
-.note-dialog {
+.app-dialog {
   box-sizing: border-box;
   width: min(550px, calc(100% - 32px));
   max-height: calc(100% - 32px);
@@ -222,7 +256,7 @@ p {
   box-shadow: 0 16px 48px rgb(0 0 0 / 20%);
 }
 
-.note-dialog::backdrop {
+.app-dialog::backdrop {
   background-color: rgb(26 39 30 / 45%);
 }
 
@@ -248,24 +282,24 @@ p {
   white-space: pre-wrap;
 }
 
-.note-form .error {
+.app-dialog .error {
   margin: 0;
 }
 
-.note-form-actions {
+.dialog-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.note-form-actions button[type='button'],
+.dialog-actions button[type='button'],
 .note-view-header button {
   color: inherit;
   background-color: transparent;
   box-shadow: inset 0 0 0 1px #879b80;
 }
 
-.note-form-actions button[type='button']:hover:not(:disabled),
+.dialog-actions button[type='button']:hover:not(:disabled),
 .note-view-header button:hover {
   background-color: #e8ecdf;
 }

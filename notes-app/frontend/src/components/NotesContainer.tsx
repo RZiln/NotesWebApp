@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { loadNoteCategories, saveNoteCategory } from '../categoryStorage'
 
 type Note = {
   id: string
@@ -8,6 +9,13 @@ type Note = {
 }
 
 type NoteDialog = { mode: 'create' } | { mode: 'view'; note: Note }
+
+type NotesContainerProps = {
+  userId: string
+  accessToken: string
+  categories: string[]
+  selectedCategory: string | null
+}
 
 function noteTitle(note: Note) {
   return note.title?.trim() || 'Untitled note'
@@ -30,18 +38,26 @@ async function requestNotes<T>(url: string, accessToken: string, options: Reques
   return body as T
 }
 
-export default function NotesContainer({ accessToken }: { accessToken: string }) {
+export default function NotesContainer({ userId, accessToken, categories, selectedCategory }: NotesContainerProps) {
   const [notes, setNotes] = useState<Note[]>([])
+  const [noteCategories, setNoteCategories] = useState(() => loadNoteCategories(userId))
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
   const [activeDialog, setActiveDialog] = useState<NoteDialog | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
+  const createNoteButton = useRef<HTMLButtonElement>(null)
   const notesSavedWhileLoading = useRef<Note[] | null>(null)
 
   useLayoutEffect(() => {
-    if (activeDialog) dialog.current?.showModal()
+    const frame = dialog.current
+    if (!activeDialog || !frame) return
+    if (frame.open) {
+      frame.querySelector('select')?.focus()
+    } else {
+      frame.showModal()
+    }
   }, [activeDialog])
 
   useEffect(() => {
@@ -89,6 +105,22 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
     dialog.current?.close()
   }
 
+  function assignCategory(noteId: string, category: string) {
+    try {
+      saveNoteCategory(userId, noteId, category)
+    } catch {
+      return false
+    }
+
+    setNoteCategories(current => {
+      const updated = new Map(current)
+      if (category) updated.set(noteId, category)
+      else updated.delete(noteId)
+      return updated
+    })
+    return true
+  }
+
   async function createNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (creating) return
@@ -96,6 +128,7 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
     const form = new FormData(event.currentTarget)
     const title = String(form.get('title')).trim()
     const content = String(form.get('content'))
+    const category = String(form.get('category') ?? '')
     if (!title) {
       setError('Enter a title for your note.')
       return
@@ -113,6 +146,12 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
 
       notesSavedWhileLoading.current?.unshift(note)
       setNotes(current => [note, ...current.filter(existing => existing.id !== note.id)])
+      if (category && !assignCategory(note.id, category)) {
+        setActiveDialog({ mode: 'view', note })
+        setError('The note was saved. Its category could not be saved in this browser.')
+        return
+      }
+
       closeDialog()
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not create the note. Try again.')
@@ -121,15 +160,26 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
     }
   }
 
+  const visibleNotes = selectedCategory === null
+    ? notes
+    : notes.filter(note => noteCategories.get(note.id) === selectedCategory)
+
+  const categoryOptions = (
+    <>
+      <option value="">No category</option>
+      {categories.map(name => <option key={name} value={name}>{name}</option>)}
+    </>
+  )
+
   return (
     <main className="notes-container" aria-labelledby="notes-heading">
       <h1 id="notes-heading">Notes</h1>
-      <button type="button" aria-haspopup="dialog" onClick={() => setActiveDialog({ mode: 'create' })}>
+      <button ref={createNoteButton} type="button" aria-haspopup="dialog" onClick={() => setActiveDialog({ mode: 'create' })}>
         Create Note
       </button>
       <dialog
         ref={dialog}
-        className="note-dialog"
+        className="app-dialog"
         aria-label={activeDialog?.mode === 'create' ? 'New note' : undefined}
         aria-labelledby={activeDialog?.mode === 'view' ? 'view-note-title' : undefined}
         onCancel={event => {
@@ -139,10 +189,11 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
           if (event.currentTarget.open) return
           setActiveDialog(null)
           setError('')
+          if (document.activeElement === document.body) createNoteButton.current?.focus()
         }}
       >
         {activeDialog?.mode === 'create' && (
-          <form className="note-form" onSubmit={createNote}>
+          <form onSubmit={createNote}>
             <label>
               Title
               <input name="title" required disabled={creating} />
@@ -151,8 +202,16 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
               Content
               <textarea name="content" disabled={creating} />
             </label>
+            {categories.length > 0 && (
+              <label>
+                Category
+                <select name="category" defaultValue={selectedCategory ?? ''} disabled={creating}>
+                  {categoryOptions}
+                </select>
+              </label>
+            )}
             {error && <p className="error" role="alert">{error}</p>}
-            <div className="note-form-actions">
+            <div className="dialog-actions">
               <button type="submit" disabled={creating}>
                 {creating ? 'Saving…' : 'Save note'}
               </button>
@@ -168,15 +227,33 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
               <h2 id="view-note-title">{noteTitle(activeDialog.note)}</h2>
               <button type="button" onClick={closeDialog}>Close</button>
             </div>
+            {categories.length > 0 && (
+              <label>
+                Category
+                <select
+                  value={noteCategories.get(activeDialog.note.id) ?? ''}
+                  onChange={event => {
+                    const saved = assignCategory(activeDialog.note.id, event.currentTarget.value)
+                    setError(saved ? '' : 'Could not save this note’s category in this browser.')
+                  }}
+                >
+                  {categoryOptions}
+                </select>
+              </label>
+            )}
+            {error && <p className="error" role="alert">{error}</p>}
             {activeDialog.note.content && <p>{activeDialog.note.content}</p>}
           </div>
         )}
       </dialog>
       {loading && <p role="status">Loading notes…</p>}
       {loadError && <p className="error" role="alert">{loadError}</p>}
-      {notes.length > 0 && (
+      {!loading && !loadError && selectedCategory !== null && visibleNotes.length === 0 && (
+        <p role="status">No notes in this category yet.</p>
+      )}
+      {visibleNotes.length > 0 && (
         <ul className="notes-list" aria-label="Saved notes">
-          {notes.map(note => (
+          {visibleNotes.map(note => (
             <li key={note.id}>
               <button
                 type="button"

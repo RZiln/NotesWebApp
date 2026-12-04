@@ -84,6 +84,7 @@ function App() {
     return (
       <Home
         key={session.user.id}
+        userId={session.user.id}
         email={session.user.email}
         accessToken={session.access_token}
         onLogOut={logOut}
