@@ -1,10 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 
 type Note = {
   id: string
-  title: string
-  content: string
+  title: string | null
+  content: string | null
+}
+
+type NoteDialog = { mode: 'create' } | { mode: 'view'; note: Note }
+
+function noteTitle(note: Note) {
+  return note.title?.trim() || 'Untitled note'
 }
 
 async function requestNotes<T>(url: string, accessToken: string, options: RequestInit, errorMessage: string) {
@@ -30,8 +36,13 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
   const [loadError, setLoadError] = useState('')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
-  const composer = useRef<HTMLDialogElement>(null)
+  const [activeDialog, setActiveDialog] = useState<NoteDialog | null>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
   const notesSavedWhileLoading = useRef<Note[] | null>(null)
+
+  useLayoutEffect(() => {
+    if (activeDialog) dialog.current?.showModal()
+  }, [activeDialog])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -74,8 +85,8 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
     return () => controller.abort()
   }, [accessToken])
 
-  function closeComposer() {
-    composer.current?.close()
+  function closeDialog() {
+    dialog.current?.close()
   }
 
   async function createNote(event: FormEvent<HTMLFormElement>) {
@@ -102,7 +113,7 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
 
       notesSavedWhileLoading.current?.unshift(note)
       setNotes(current => [note, ...current.filter(existing => existing.id !== note.id)])
-      closeComposer()
+      closeDialog()
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not create the note. Try again.')
     } finally {
@@ -113,40 +124,53 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
   return (
     <main className="notes-container" aria-labelledby="notes-heading">
       <h1 id="notes-heading">Notes</h1>
-      <button type="button" aria-haspopup="dialog" onClick={() => composer.current?.showModal()}>
+      <button type="button" aria-haspopup="dialog" onClick={() => setActiveDialog({ mode: 'create' })}>
         Create Note
       </button>
       <dialog
-        ref={composer}
+        ref={dialog}
         className="note-dialog"
-        aria-label="New note"
+        aria-label={activeDialog?.mode === 'create' ? 'New note' : undefined}
+        aria-labelledby={activeDialog?.mode === 'view' ? 'view-note-title' : undefined}
         onCancel={event => {
           if (creating) event.preventDefault()
         }}
         onClose={event => {
-          event.currentTarget.querySelector('form')?.reset()
+          if (event.currentTarget.open) return
+          setActiveDialog(null)
           setError('')
         }}
       >
-        <form className="note-form" onSubmit={createNote}>
-          <label>
-            Title
-            <input name="title" required disabled={creating} />
-          </label>
-          <label>
-            Content
-            <textarea name="content" disabled={creating} />
-          </label>
-          {error && <p className="error" role="alert">{error}</p>}
-          <div className="note-form-actions">
-            <button type="submit" disabled={creating}>
-              {creating ? 'Saving…' : 'Save note'}
-            </button>
-            <button type="button" onClick={closeComposer} disabled={creating}>
-              Cancel
-            </button>
+        {activeDialog?.mode === 'create' && (
+          <form className="note-form" onSubmit={createNote}>
+            <label>
+              Title
+              <input name="title" required disabled={creating} />
+            </label>
+            <label>
+              Content
+              <textarea name="content" disabled={creating} />
+            </label>
+            {error && <p className="error" role="alert">{error}</p>}
+            <div className="note-form-actions">
+              <button type="submit" disabled={creating}>
+                {creating ? 'Saving…' : 'Save note'}
+              </button>
+              <button type="button" onClick={closeDialog} disabled={creating}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+        {activeDialog?.mode === 'view' && (
+          <div className="note-view">
+            <div className="note-view-header">
+              <h2 id="view-note-title">{noteTitle(activeDialog.note)}</h2>
+              <button type="button" onClick={closeDialog}>Close</button>
+            </div>
+            {activeDialog.note.content && <p>{activeDialog.note.content}</p>}
           </div>
-        </form>
+        )}
       </dialog>
       {loading && <p role="status">Loading notes…</p>}
       {loadError && <p className="error" role="alert">{loadError}</p>}
@@ -154,8 +178,16 @@ export default function NotesContainer({ accessToken }: { accessToken: string })
         <ul className="notes-list" aria-label="Saved notes">
           {notes.map(note => (
             <li key={note.id}>
-              <h2>{note.title}</h2>
-              <p>{note.content}</p>
+              <button
+                type="button"
+                className="note-card"
+                aria-haspopup="dialog"
+                aria-labelledby={`note-title-${note.id}`}
+                onClick={() => setActiveDialog({ mode: 'view', note })}
+              >
+                <span className="note-card-title" id={`note-title-${note.id}`}>{noteTitle(note)}</span>
+                {note.content && <span className="note-card-preview">{note.content}</span>}
+              </button>
             </li>
           ))}
         </ul>
