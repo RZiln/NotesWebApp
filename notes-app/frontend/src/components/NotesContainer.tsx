@@ -50,12 +50,15 @@ export default function NotesContainer({ userId, accessToken, categories, select
   const [loadError, setLoadError] = useState('')
   const [creating, setCreating] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [error, setError] = useState('')
   const [activeDialog, setActiveDialog] = useState<NoteDialog | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const createNoteButton = useRef<HTMLButtonElement>(null)
+  const cancelDeleteButton = useRef<HTMLButtonElement>(null)
   const notesSavedWhileLoading = useRef<Note[] | null>(null)
-  const busy = creating || saving
+  const busy = creating || saving || deleting
 
   useLayoutEffect(() => {
     const frame = dialog.current
@@ -70,6 +73,10 @@ export default function NotesContainer({ userId, accessToken, categories, select
       frame.showModal()
     }
   }, [activeDialog])
+
+  useLayoutEffect(() => {
+    if (confirmingDelete) cancelDeleteButton.current?.focus()
+  }, [confirmingDelete])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -165,6 +172,7 @@ export default function NotesContainer({ userId, accessToken, categories, select
       notesSavedWhileLoading.current?.unshift(note)
       setNotes(current => [note, ...current.filter(existing => existing.id !== note.id)])
       if (values.category && !assignCategory(note.id, values.category)) {
+        setConfirmingDelete(false)
         setActiveDialog({ mode: 'view', note })
         setError('The note was saved. Its category could not be saved in this browser.')
         return
@@ -203,6 +211,7 @@ export default function NotesContainer({ userId, accessToken, categories, select
       setNotes(current => current.map(existing => (existing.id === updated.id ? updated : existing)))
 
       const currentCategory = noteCategories.get(updated.id) ?? ''
+      setConfirmingDelete(false)
       setActiveDialog({ mode: 'view', note: updated })
       if (values.hasCategory && values.category !== currentCategory && !assignCategory(updated.id, values.category)) {
         setError('The note was updated. Its category could not be saved in this browser.')
@@ -211,6 +220,30 @@ export default function NotesContainer({ userId, accessToken, categories, select
       setError(err instanceof Error ? err.message : 'Could not update the note. Try again.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function deleteNote(note: Note) {
+    if (busy) return
+
+    setDeleting(true)
+    setError('')
+
+    try {
+      await requestNotes<null>(`/api/notes/${encodeURIComponent(note.id)}`, accessToken, {
+        method: 'DELETE',
+      }, 'Could not delete the note. Try again.')
+
+      if (notesSavedWhileLoading.current) {
+        notesSavedWhileLoading.current = notesSavedWhileLoading.current.filter(existing => existing.id !== note.id)
+      }
+      setNotes(current => current.filter(existing => existing.id !== note.id))
+      assignCategory(note.id, '')
+      closeDialog()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete the note. Try again.')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -233,6 +266,7 @@ export default function NotesContainer({ userId, accessToken, categories, select
         type="button"
         aria-haspopup="dialog"
         onClick={() => {
+          setConfirmingDelete(false)
           setError('')
           setActiveDialog({ mode: 'create' })
         }}
@@ -250,6 +284,7 @@ export default function NotesContainer({ userId, accessToken, categories, select
         onClose={event => {
           if (event.currentTarget.open) return
           setActiveDialog(null)
+          setConfirmingDelete(false)
           setError('')
           if (document.activeElement === document.body) createNoteButton.current?.focus()
         }}
@@ -326,15 +361,50 @@ export default function NotesContainer({ userId, accessToken, categories, select
                   type="button"
                   disabled={busy}
                   onClick={() => {
+                    setConfirmingDelete(false)
                     setError('')
                     setActiveDialog({ mode: 'edit', note: activeDialog.note })
                   }}
                 >
                   Edit
                 </button>
+                <button
+                  type="button"
+                  className="danger-button"
+                  disabled={busy || confirmingDelete}
+                  onClick={() => {
+                    setError('')
+                    setConfirmingDelete(true)
+                  }}
+                >
+                  Delete
+                </button>
                 <button type="button" onClick={closeDialog} disabled={busy}>Close</button>
               </div>
             </div>
+            {confirmingDelete && (
+              <div className="delete-confirm" role="region" aria-label="Confirm deletion">
+                <p>Delete this note?</p>
+                <div className="dialog-actions">
+                  <button
+                    type="button"
+                    className="danger-button"
+                    disabled={busy}
+                    onClick={() => void deleteNote(activeDialog.note)}
+                  >
+                    {deleting ? 'Deleting…' : 'Confirm delete'}
+                  </button>
+                  <button
+                    ref={cancelDeleteButton}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setConfirmingDelete(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
             {categories.length > 0 && (
               <label>
                 Category
@@ -370,6 +440,7 @@ export default function NotesContainer({ userId, accessToken, categories, select
                 aria-haspopup="dialog"
                 aria-labelledby={`note-title-${note.id}`}
                 onClick={() => {
+                  setConfirmingDelete(false)
                   setError('')
                   setActiveDialog({ mode: 'view', note })
                 }}
