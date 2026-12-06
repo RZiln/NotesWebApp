@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import Home from './Home'
-
+import About from './About'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -11,6 +11,7 @@ const supabase = url && key?.startsWith('sb_publishable_') ? createClient(url, k
 const loginPath = import.meta.env.BASE_URL
 const registerPath = loginPath + 'register'
 const homePath = loginPath + 'home'
+const aboutPath = loginPath + 'about'
 const currentPath = window.location.pathname.replace(/\/$/, '')
 const registering = currentPath === registerPath
 const onHomePage = currentPath === homePath
@@ -21,7 +22,11 @@ function App() {
   const [message, setMessage] = useState('')
   const [confirmEmail, setConfirmEmail] = useState(false)
   const action = registering ? 'Create account' : 'Log in'
-  const redirectTo = session && !onHomePage ? homePath : session === null && onHomePage ? loginPath : null
+  const redirectTo = session && !onHomePage && currentPath !== aboutPath
+  ? homePath
+  : session === null && onHomePage
+    ? loginPath
+    : null
 
   useEffect(() => {
     if (!supabase) return
@@ -80,6 +85,9 @@ function App() {
       setBusy(false)
     }
   }
+  if (currentPath === aboutPath) {
+  return <About />
+}
   if (onHomePage && session) {
     return (
       <Home
