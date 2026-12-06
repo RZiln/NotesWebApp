@@ -28,6 +28,8 @@ async function requestNotes<T>(url: string, accessToken: string, options: Reques
   const response = await fetch(url, { ...options, headers }).catch(() => {
     throw new Error(errorMessage)
   })
+  if (response.status === 204) return null as T
+
   const body = await response.json().catch(() => null)
 
   if (!response.ok) {
@@ -121,18 +123,24 @@ export default function NotesContainer({ userId, accessToken, categories, select
     return true
   }
 
+  function readNoteForm(formElement: HTMLFormElement) {
+    const form = new FormData(formElement)
+    const title = String(form.get('title') ?? '').trim()
+    const content = String(form.get('content') ?? '')
+    const category = String(form.get('category') ?? '')
+    if (!title) {
+      setError('Enter a title for your note.')
+      return null
+    }
+    return { title, content, category }
+  }
+
   async function createNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (creating) return
 
-    const form = new FormData(event.currentTarget)
-    const title = String(form.get('title')).trim()
-    const content = String(form.get('content'))
-    const category = String(form.get('category') ?? '')
-    if (!title) {
-      setError('Enter a title for your note.')
-      return
-    }
+    const values = readNoteForm(event.currentTarget)
+    if (!values) return
 
     setCreating(true)
     setError('')
@@ -141,20 +149,20 @@ export default function NotesContainer({ userId, accessToken, categories, select
       const note = await requestNotes<Note>('/api/notes', accessToken, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, content }),
+        body: JSON.stringify({ title: values.title, content: values.content }),
       }, 'Could not create the note. Try again.')
 
       notesSavedWhileLoading.current?.unshift(note)
       setNotes(current => [note, ...current.filter(existing => existing.id !== note.id)])
-      if (category && !assignCategory(note.id, category)) {
+      if (values.category && !assignCategory(note.id, values.category)) {
         setActiveDialog({ mode: 'view', note })
         setError('The note was saved. Its category could not be saved in this browser.')
         return
       }
 
       closeDialog()
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Could not create the note. Try again.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create the note. Try again.')
     } finally {
       setCreating(false)
     }
