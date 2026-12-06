@@ -5,7 +5,6 @@ const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
 const supabaseUrl = URL.parse(process.env.SUPABASE_URL || '');
 const invalidToken = 'A valid Supabase access token is required.';
 
-// Return the database ID as text so large IDs don't get rounded by JavaScript.
 const noteFields = 'id:"notes id"::text,title,content,created_at,updated_at';
 
 class NotesError extends Error {
@@ -27,7 +26,6 @@ router.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
   const token = /^Bearer [\w-]+\.([\w-]+)\.[\w-]+$/i.exec(req.get('Authorization') || '');
 
-  // Supabase verifies the signature and expiration. Only user tokens are forwarded.
   let claims;
   if (token) {
     try {

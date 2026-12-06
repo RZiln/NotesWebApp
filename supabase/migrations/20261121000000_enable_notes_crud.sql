@@ -6,18 +6,34 @@ create table if not exists public.notes (
   content text
 );
 
--- Add ownership separately from its default so existing notes stay unassigned.
+do $$
+begin
+  if exists (
+    select 1
+    from pg_attribute
+    where attrelid = 'public.notes'::regclass
+      and attname = 'user_id'
+      and atttypid = 'bigint'::regtype
+      and not attisdropped
+  ) then
+    alter table public.notes rename column user_id to legacy_user_id;
+    alter table public.notes
+      alter column legacy_user_id drop default,
+      alter column legacy_user_id drop not null;
+  end if;
+end;
+$$;
+
 alter table public.notes
-  add column user_id uuid references auth.users(id) on delete set null,
-  add column created_at timestamptz,
-  add column updated_at timestamptz;
+  add column if not exists user_id uuid,
+  add column if not exists created_at timestamptz,
+  add column if not exists updated_at timestamptz;
 
 alter table public.notes
   alter column user_id set default auth.uid(),
   alter column created_at set default now(),
   alter column updated_at set default now();
 
--- Preserve an existing ID generator. If IDs were assigned manually, start above them.
 do $$
 declare
   id_is_identity boolean;
@@ -25,6 +41,25 @@ declare
   id_sequence text;
   largest_id bigint;
 begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'public.notes'::regclass
+      and confrelid = 'auth.users'::regclass
+      and contype = 'f'
+      and conkey = array[(
+        select attnum from pg_attribute
+        where attrelid = 'public.notes'::regclass and attname = 'user_id'
+      )]
+      and confkey = array[(
+        select attnum from pg_attribute
+        where attrelid = 'auth.users'::regclass and attname = 'id'
+      )]
+  ) then
+    alter table public.notes
+      add foreign key (user_id) references auth.users(id) on delete set null;
+  end if;
+
   select is_identity = 'YES', column_default into id_is_identity, id_default
   from information_schema.columns
   where table_schema = 'public' and table_name = 'notes' and column_name = 'notes id';
@@ -45,25 +80,26 @@ begin
 end;
 $$;
 
-create index notes_user_created_idx on public.notes (user_id, created_at desc nulls last, "notes id" desc);
+create index if not exists notes_user_created_idx on public.notes (user_id, created_at desc nulls last, "notes id" desc);
 
 alter table public.notes enable row level security;
 revoke all on public.notes from public, anon, authenticated;
 grant select, delete on public.notes to authenticated;
 grant insert (title, content), update (title, content) on public.notes to authenticated;
 
+drop policy if exists "Users can manage their own notes" on public.notes;
 create policy "Users can manage their own notes" on public.notes
   for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
--- Other permissive policies on an existing table cannot bypass ownership.
+drop policy if exists "Notes require an owner match" on public.notes;
 create policy "Notes require an owner match" on public.notes
   as restrictive for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
-create function public.set_notes_updated_at() returns trigger
+create or replace function public.set_notes_updated_at() returns trigger
 language plpgsql
 set search_path = ''
 as $$
@@ -73,6 +109,7 @@ begin
 end;
 $$;
 
+drop trigger if exists notes_set_updated_at on public.notes;
 create trigger notes_set_updated_at
   before update on public.notes
   for each row execute function public.set_notes_updated_at();
