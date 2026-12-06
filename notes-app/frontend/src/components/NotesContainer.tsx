@@ -421,7 +421,7 @@ export default function NotesContainer({ userId, accessToken, categories, select
               </label>
             )}
             {error && <p className="error" role="alert">{error}</p>}
-            {activeDialog.note.content && <p>{activeDialog.note.content}</p>}
+            {activeDialog.note.content && <p className="note-view-content">{activeDialog.note.content}</p>}
           </div>
         )}
       </dialog>
