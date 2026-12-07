@@ -32,3 +32,6 @@ Lankytojai gali registruotis ir prisijungti. Prisijungę naudotojai mato tik sav
 npm.cmd --prefix ./backend test
 npm.cmd --prefix ./notes-app/frontend test
 ```
+
+## DI DEKLARACIJA
+Projekto metu buvo naudojamas dirbtinio intelekto įrankis „ChatGPT“, kuris padėjo spręsti programavimo problemas, ieškoti klaidų kode, konsultuotis dėl technologijų naudojimo bei rengti techninę dokumentaciją. DI pateikti sprendimai buvo peržiūrimi ir pritaikomi pagal projekto poreikius. Už galutinį programos kodą, jo veikimą ir pateiktą dokumentaciją atsako komandos nariai.
