@@ -24,7 +24,7 @@ Reikia su setupint per supabase visus secret keys etc, .env faile
 
 Per **Create an account** susikurkite demonstracinę paskyrą su valdomu el. paštu ir unikaliu slaptažodžiu. Patvirtinkite el. paštą ir naudokite išgalvotus užrašus. Su integruotu „Supabase“ paštu naudokite projekto komandos nario adresą.
 
-Lankytojai gali registruotis ir prisijungti. Prisijungę naudotojai mato tik savo užrašus, gali juos kurti, priskirti kategorijoms ir filtruoti. Redaguoti ir trinti užrašus galima per API. Kategorijos saugomos naršyklėje ir nesinchronizuojamos tarp įrenginių.
+Lankytojai gali registruotis ir prisijungti. Prisijungę naudotojai mato tik savo užrašus, gali juos kurti, peržiūrėti, redaguoti, trinti, priskirti kategorijoms ir filtruoti. Kategorijos saugomos naršyklėje ir nesinchronizuojamos tarp įrenginių.
 
 ## Testai
 
